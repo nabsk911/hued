@@ -1,34 +1,9 @@
-# color
+# hued.
 
 A small multiplayer color-memory game. Each round the server shows everyone a
 color for five seconds; then each player recreates it with hue, saturation and
 lightness sliders. The closest guess scores the most points, and the highest
 total after the configured number of rounds wins.
-
-## Requirements
-
-- Go 1.26 or newer
-
-## Run
-
-```sh
-go run .
-```
-
-Then open <http://localhost:8080>.
-
-## Build
-
-```sh
-go build -o hued .
-./hued
-```
-
-## Test
-
-```sh
-go test ./...
-```
 
 ## How to play
 
