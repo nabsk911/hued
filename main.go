@@ -14,14 +14,19 @@ func main() {
 	hub := newHub()
 	mux := hub.setupRoutes()
 
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+
 	srv := &http.Server{
-		Addr:              ":8080",
+		Addr:              ":" + port,
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
 	go func() {
-		log.Println("Listening on http://localhost:8080")
+		log.Printf("Listening on :%s", port)
 
 		if err := srv.ListenAndServe(); err != nil {
 			log.Fatalf("Server failed: %v", err)
