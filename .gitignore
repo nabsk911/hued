@@ -1,0 +1,11 @@
+# Compiled binary
+/hued
+/hued.exe
+
+# Test artefacts
+*.test
+*.out
+coverage.*
+
+# Editor / OS noise
+.DS_Store

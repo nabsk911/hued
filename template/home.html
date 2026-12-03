@@ -1,0 +1,1526 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>hued.</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3CclipPath id='c'%3E%3Crect y='18' width='100' height='64' rx='16'/%3E%3C/clipPath%3E%3Cg clip-path='url(%23c)'%3E%3Crect x='0' width='17' height='100' fill='%23ff6b4a'/%3E%3Crect x='17' width='17' height='100' fill='%23ffc94a'/%3E%3Crect x='34' width='17' height='100' fill='%239be564'/%3E%3Crect x='51' width='17' height='100' fill='%234ad6c0'/%3E%3Crect x='68' width='17' height='100' fill='%234a7bff'/%3E%3Crect x='85' width='17' height='100' fill='%23a064ff'/%3E%3C/g%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      :root {
+        --ground: #e9edf2;
+        --surface: #ffffff;
+        --ink: #14171c;
+        --muted: #7a828e;
+        --line: #dfe3e8;
+        --danger: #d6392f;
+        --radius: 28px;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: var(--ground);
+        color: var(--ink);
+        font-family: "Bricolage Grotesque", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      :focus-visible {
+        outline: 3px solid currentColor;
+        outline-offset: 3px;
+      }
+      .muted {
+        color: var(--muted);
+      }
+
+      /* ───────── Layout ───────── */
+
+      .stage {
+        position: relative;
+        width: 560px;
+        max-width: 100%;
+      }
+
+      .card {
+        --card-ink: var(--ink);
+        width: 100%;
+        height: 620px;
+        padding: 32px;
+        display: flex;
+        flex-direction: column;
+        background: var(--surface);
+        color: var(--card-ink);
+        border-radius: var(--radius);
+        box-shadow:
+          0 1px 0 #fff inset,
+          0 24px 48px -24px rgba(20, 23, 28, 0.35);
+        overflow: hidden;
+        transition: background-color 0.4s ease;
+      }
+
+      .card.compact {
+        padding: 22px;
+      }
+
+      .scroll-area {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        scrollbar-width: thin;
+      }
+
+      /* ───────── Shared pieces ───────── */
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex: none;
+      }
+
+      .logo {
+        display: flex;
+        width: 48px;
+        height: 30px;
+        border-radius: 9px;
+        overflow: hidden;
+      }
+      .logo i {
+        flex: 1;
+      }
+
+      .link-button {
+        background: none;
+        border: 0;
+        padding: 8px 0;
+        color: var(--muted);
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .link-button:hover {
+        color: var(--ink);
+      }
+
+      .button {
+        height: 54px;
+        padding: 0 28px;
+        border: 0;
+        border-radius: 16px;
+        background: var(--ink);
+        color: #fff;
+        font-size: 17px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: transform 0.15s ease;
+      }
+      .button:hover:not(:disabled) {
+        transform: translateY(-2px);
+      }
+      .button:active:not(:disabled) {
+        transform: translateY(0);
+      }
+      .button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      .button.ghost {
+        background: transparent;
+        color: var(--ink);
+        box-shadow: inset 0 0 0 2px var(--line);
+      }
+      .button.small {
+        height: 38px;
+        padding: 0 16px;
+        font-size: 14px;
+        border-radius: 12px;
+      }
+
+      .button-row {
+        margin-top: auto;
+        display: flex;
+        gap: 12px;
+      }
+      .button-row .button {
+        flex: 1;
+      }
+
+      /* ───────── Home ───────── */
+
+      .headline {
+        margin-top: 28px;
+        font-size: 76px;
+        font-weight: 700;
+        letter-spacing: -4px;
+        line-height: 0.95;
+      }
+      .intro {
+        margin-top: 24px;
+        max-width: 400px;
+        font-size: 19px;
+        line-height: 1.4;
+        color: var(--muted);
+      }
+      .intro p + p {
+        margin-top: 14px;
+      }
+
+      /* ───────── Entry form ───────── */
+
+      .entry-form {
+        margin-top: 36px;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+      .field > span {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .field input {
+        width: 100%;
+        padding: 4px 0 10px;
+        background: none;
+        border: 0;
+        border-bottom: 2px solid var(--line);
+        border-radius: 0;
+        font-size: 38px;
+        font-weight: 600;
+        letter-spacing: -1.5px;
+        outline: none;
+      }
+      .field input::placeholder {
+        color: var(--line);
+      }
+      .field input:focus {
+        border-color: var(--ink);
+      }
+      .field input.room-code-input {
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+      }
+      .error-text {
+        min-height: 20px;
+        color: var(--danger);
+        font-size: 15px;
+        font-weight: 600;
+      }
+
+      /* ───────── Lobby ───────── */
+
+      .lobby {
+        margin-top: 28px;
+        flex: 1;
+        min-height: 0;
+      }
+      .room-code-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .room-code {
+        font-size: 80px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        line-height: 1;
+        user-select: all;
+      }
+      .lobby-hint {
+        margin-top: 16px;
+        max-width: 340px;
+        font-size: 18px;
+        line-height: 1.35;
+        color: var(--muted);
+      }
+
+      .card-footer {
+        flex: none;
+        margin-top: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .rounds-stepper {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .step-button {
+        width: 42px;
+        height: 42px;
+        border: 0;
+        border-radius: 14px;
+        background: var(--ground);
+        font-size: 22px;
+        line-height: 1;
+        cursor: pointer;
+      }
+      .step-button:hover:not(:disabled) {
+        background: var(--line);
+      }
+      .step-button:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
+      .rounds-count {
+        min-width: 36px;
+        text-align: center;
+        font-size: 38px;
+        font-weight: 700;
+        letter-spacing: -1.5px;
+        font-variant-numeric: tabular-nums;
+      }
+      .waiting-text {
+        font-size: 15px;
+        font-weight: 600;
+        text-align: right;
+      }
+
+      /* ───────── Scoreboard (beside the card) ───────── */
+
+      .scoreboard {
+        position: absolute;
+        top: 0;
+        left: 100%;
+        width: 240px;
+        max-height: 620px;
+        margin-left: 28px;
+        overflow-y: auto;
+        scrollbar-width: thin;
+      }
+      .scoreboard-title {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin-bottom: 6px;
+        font-size: 18px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .scoreboard-note {
+        margin-bottom: 6px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .scoreboard-list {
+        list-style: none;
+      }
+      .scoreboard-list li {
+        display: grid;
+        grid-template-columns: 22px 1fr auto;
+        align-items: baseline;
+        gap: 8px;
+        padding: 10px 0;
+        border-top: 1px solid var(--line);
+      }
+      .scoreboard-list.names-only li {
+        grid-template-columns: 1fr;
+      }
+      .player-rank {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .player-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 22px;
+        font-weight: 600;
+        letter-spacing: -0.6px;
+      }
+      .player-tag {
+        margin-left: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0;
+        color: var(--muted);
+      }
+      .player-points {
+        font-size: 22px;
+        font-weight: 600;
+        letter-spacing: -0.6px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ───────── Countdown, memorize ───────── */
+
+      .center-stack {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+      }
+      .center-stack p {
+        font-size: 20px;
+        font-weight: 600;
+      }
+      .countdown-number {
+        font-size: 240px;
+        font-weight: 700;
+        letter-spacing: -14px;
+        line-height: 1;
+        padding-right: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .hud {
+        flex: none;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+      }
+      .hud-label {
+        padding-top: 6px;
+        font-size: 20px;
+        font-weight: 600;
+        line-height: 1.2;
+      }
+      .hud-label small {
+        display: block;
+        font-size: 15px;
+        font-weight: 400;
+        opacity: 0.7;
+      }
+      .hud-seconds {
+        font-size: 84px;
+        font-weight: 700;
+        letter-spacing: -4px;
+        line-height: 0.9;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ───────── Guess ───────── */
+
+      .controls {
+        margin-top: auto;
+        padding: 8px 18px 14px;
+        background: var(--surface);
+        color: var(--ink);
+        border-radius: 22px;
+      }
+      .slider-row {
+        display: grid;
+        grid-template-columns: 92px 1fr 36px;
+        align-items: center;
+        gap: 10px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .slider-row output {
+        text-align: right;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      input[type="range"] {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 48px;
+        background: transparent;
+        cursor: pointer;
+      }
+
+      input[type="range"]:disabled {
+        cursor: default;
+        opacity: 0.5;
+      }
+
+      /* The thumb is as tall as the track and has a transparent border, so the
+         white circle sits inside the bar with a small gap at both ends. */
+      input[type="range"]::-webkit-slider-runnable-track {
+        height: 36px;
+        border-radius: 999px;
+        background: var(--track);
+      }
+
+      input[type="range"]::-moz-range-track {
+        height: 36px;
+        border-radius: 999px;
+        background: var(--track);
+      }
+
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        box-sizing: border-box;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: #fff;
+        background-clip: padding-box;
+        border: 5px solid transparent;
+        filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45));
+      }
+
+      input[type="range"]::-moz-range-thumb {
+        box-sizing: border-box;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: #fff;
+        background-clip: padding-box;
+        border: 5px solid transparent;
+        filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45));
+      }
+
+      .controls-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 6px;
+      }
+      .controls-footer p {
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      /* ───────── Reveal: paint chips (target left, guess right) ───────── */
+
+      .reveal-title {
+        font-size: 52px;
+        font-weight: 700;
+        letter-spacing: -3px;
+        line-height: 1;
+      }
+      .reveal-title span {
+        color: var(--muted);
+      }
+      .reveal-legend {
+        margin-top: 10px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      .chip-grid {
+        margin-top: 18px;
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        display: grid;
+        gap: 18px 14px;
+        align-content: safe center;
+        grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+        scrollbar-width: thin;
+      }
+      .chip-grid.one-player {
+        grid-template-columns: minmax(0, 300px);
+        justify-content: center;
+      }
+      .chip-grid.two-players {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .chip {
+        display: flex;
+        height: 120px;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+      }
+      .chip-half {
+        flex: 1;
+        position: relative;
+        transform-origin: bottom;
+        animation: grow 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+        animation-delay: var(--delay, 0s);
+      }
+      .chip-half.missed {
+        background: repeating-linear-gradient(135deg, #eef0f3 0 8px, #e3e6ea 8px 16px);
+      }
+      .chip-score {
+        position: absolute;
+        left: 10px;
+        bottom: 8px;
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.5px;
+        font-variant-numeric: tabular-nums;
+      }
+      .chip-grid.one-player .chip,
+      .chip-grid.two-players .chip {
+        height: 170px;
+      }
+
+      .chip-caption {
+        margin-top: 8px;
+        font-size: 15px;
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .chip-caption span {
+        font-weight: 400;
+        color: var(--muted);
+      }
+
+      @keyframes grow {
+        from {
+          transform: scaleY(0);
+        }
+      }
+
+      .reveal-footer {
+        flex: none;
+        margin-top: 14px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+
+      /* ───────── Finished ───────── */
+
+      .finished {
+        display: flex;
+        flex-direction: column;
+        justify-content: safe center;
+        gap: 12px;
+        margin-top: 20px;
+      }
+
+      .winner-card {
+        padding: 36px 24px;
+        background: var(--ink);
+        color: #fff;
+        border-radius: 24px;
+        text-align: center;
+        animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+      }
+      .winner-label {
+        font-size: 15px;
+        font-weight: 600;
+        color: #9aa1ac;
+      }
+      .winner-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        margin-top: 6px;
+        font-size: 56px;
+        font-weight: 700;
+        letter-spacing: -3px;
+        line-height: 1.05;
+      }
+      .winner-name .player-tag {
+        color: #9aa1ac;
+      }
+      .winner-score {
+        margin-top: 8px;
+        font-size: 28px;
+        font-weight: 600;
+        letter-spacing: -1px;
+        font-variant-numeric: tabular-nums;
+      }
+      .winner-score span {
+        color: #9aa1ac;
+      }
+
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(14px);
+        }
+      }
+
+      /* ───────── Responsive ───────── */
+
+      @media (max-width: 1099px) {
+        .scoreboard {
+          position: static;
+          width: 100%;
+          max-height: none;
+          margin: 24px 0 0;
+        }
+      }
+
+      @media (max-width: 640px) {
+        body {
+          padding: 16px;
+        }
+        .card {
+          height: min(620px, calc(100svh - 32px));
+          min-height: 560px;
+          padding: 26px 22px;
+        }
+        .card.compact {
+          padding: 18px;
+        }
+        .headline {
+          font-size: clamp(56px, 16vw, 76px);
+        }
+        .room-code {
+          font-size: clamp(52px, 15vw, 80px);
+        }
+        .countdown-number {
+          font-size: 190px;
+        }
+        .reveal-title {
+          font-size: 42px;
+        }
+        .winner-name {
+          font-size: 40px;
+        }
+        .field input {
+          font-size: 32px;
+        }
+        .slider-row {
+          grid-template-columns: 78px 1fr 32px;
+          gap: 8px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .chip-half,
+        .winner-card {
+          animation: none;
+        }
+        .button,
+        .card {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="stage">
+      <main class="card" id="card"></main>
+      <aside class="scoreboard" id="scoreboard" hidden aria-label="Players and scores"></aside>
+    </div>
+
+    <script>
+      (() => {
+        "use strict";
+
+        /* ════════════════════════════════════════════════════════════
+         * 1. CONFIG
+         * ════════════════════════════════════════════════════════════ */
+
+        // Submit the guess this many ms before the guess phase ends so it
+        // reaches the server before the server's own timer fires.
+        const SUBMIT_LEAD_MS = 700;
+        const MIN_ROUNDS = 1;
+        const MAX_ROUNDS = 10;
+        const MAX_PLAYERS = 12; // keep in sync with the backend room limit
+        const MAX_NAME_LEN = 16; // runes, keep in sync with the backend maxUsernameLen
+        const STARTING_GUESS = { h: 200, s: 70, l: 50 };
+        const FALLBACK_TARGET = { h: 0, s: 0, l: 10 }; // used if the server sends no target
+        const NAME_STORAGE_KEY = "color:name";
+
+        // Server close-reasons -> friendly messages.
+        const CLOSE_REASON_MESSAGES = {
+          "game already started": "That game has already started.",
+          "username taken": "Someone in that room already has that name.",
+          "room full": "That room is full.",
+          room_closed: "That room has closed.",
+        };
+
+        const cardElement = document.getElementById("card");
+        const scoreboardElement = document.getElementById("scoreboard");
+        const inCard = (selector) => cardElement.querySelector(selector);
+
+        /* ════════════════════════════════════════════════════════════
+         * 2. STATE
+         * ════════════════════════════════════════════════════════════ */
+
+        const state = {
+          // connection
+          socket: null,
+          isLeaving: false, // true when WE closed the socket (so don't show "connection lost")
+
+          // room
+          myName: "",
+          roomId: "",
+          hostName: "",
+          totalRounds: 5,
+          playerNames: [],
+          leaderboard: [], // [{ username, totalScore }]
+
+          // game
+          phase: "home", // home | lobby | countdown | memorize | guess | reveal | finished
+          currentRound: 0,
+          phaseEndsAt: 0, // when the phase ends, in THIS device's clock (ms)
+          targetColor: null,
+          roundResult: null, // { target, entries }
+          lockedInNames: new Set(),
+          guess: { ...STARTING_GUESS },
+          hasLockedGuess: false,
+
+          // helpers owned by the current view
+          viewTimeouts: [],
+          onTick: null, // called every 200ms by the current view
+        };
+
+        /* ════════════════════════════════════════════════════════════
+         * 3. HELPERS
+         * ════════════════════════════════════════════════════════════ */
+
+        const escapeHtml = (text) =>
+          String(text).replace(
+            /[&<>"']/g,
+            (char) =>
+              ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char],
+          );
+
+        const isNumber = (value) => typeof value === "number" && Number.isFinite(value);
+        const formatScore = (score) => Number(score).toFixed(2);
+        const isHost = () => state.myName !== "" && state.myName === state.hostName;
+        const msUntilPhaseEnds = () => Math.max(0, state.phaseEndsAt - Date.now());
+        const secondsUntilPhaseEnds = () => Math.max(1, Math.ceil(msUntilPhaseEnds() / 1000));
+
+        // Server sends { h, s, l } or null (a player who didn't guess).
+        function parseColor(raw) {
+          if (!raw || typeof raw !== "object") return null;
+          const { h, s, l } = raw;
+          return isNumber(h) && isNumber(s) && isNumber(l) ? { h, s, l } : null;
+        }
+
+        const toCss = (color) => `hsl(${color.h} ${color.s}% ${color.l}%)`;
+
+        // How bright a colour *looks* (0 = black, 1 = white). HSL lightness is
+        // misleading, so convert to RGB and weight channels like the eye does.
+        function perceivedBrightness(color) {
+          const hue = ((color.h % 360) + 360) % 360;
+          const saturation = color.s / 100;
+          const lightness = color.l / 100;
+          const chroma = saturation * Math.min(lightness, 1 - lightness);
+          const channel = (n) => {
+            const k = (n + hue / 30) % 12;
+            return lightness - chroma * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+          };
+          const toLinear = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+          return (
+            0.2126 * toLinear(channel(0)) +
+            0.7152 * toLinear(channel(8)) +
+            0.0722 * toLinear(channel(4))
+          );
+        }
+
+        // Readable text colour (white or near-black) on top of a given colour.
+        const readableInkOn = (color) =>
+          !color || perceivedBrightness(color) < 0.179 ? "#fff" : "#14171c";
+
+        function saveName(name) {
+          try {
+            localStorage.setItem(NAME_STORAGE_KEY, name);
+          } catch {}
+        }
+        function loadSavedName() {
+          try {
+            return localStorage.getItem(NAME_STORAGE_KEY) || "";
+          } catch {
+            return "";
+          }
+        }
+
+        const roomFromUrl = () =>
+          (new URLSearchParams(location.search).get("room") || "").toUpperCase();
+
+        function sendMessage(type, payload) {
+          if (state.socket && state.socket.readyState === WebSocket.OPEN) {
+            state.socket.send(JSON.stringify({ type, payload }));
+          }
+        }
+
+        /* ════════════════════════════════════════════════════════════
+         * 4. RENDERING PLUMBING
+         * ════════════════════════════════════════════════════════════ */
+
+        // One shared ticker for countdown numbers (they change once a second).
+        setInterval(() => state.onTick && state.onTick(), 200);
+
+        function clearViewTimers() {
+          state.onTick = null;
+          state.viewTimeouts.forEach(clearTimeout);
+          state.viewTimeouts = [];
+        }
+
+        // Replace the card's contents. Every screen goes through here.
+        function mountView(html, options = {}) {
+          clearViewTimers();
+          cardElement.className = "card" + (options.className ? " " + options.className : "");
+          cardElement.style.background = options.background || "";
+          cardElement.style.setProperty("--card-ink", options.ink || "var(--ink)");
+          cardElement.innerHTML = html;
+          renderScoreboard();
+        }
+
+        // Server leaderboard (or zeros before the first reveal), minus anyone who left.
+        function currentStandings() {
+          const rows = state.leaderboard.length
+            ? state.leaderboard
+            : state.playerNames.map((username) => ({ username, totalScore: 0 }));
+          return rows.filter((row) => state.playerNames.includes(row.username));
+        }
+
+        const youTag = (name) =>
+          name === state.myName ? '<span class="player-tag">you</span>' : "";
+
+        // Side panel: player list in the lobby, scores during the game.
+        function renderScoreboard() {
+          if (state.phase === "home" || !state.socket) {
+            scoreboardElement.hidden = true;
+            return;
+          }
+          scoreboardElement.hidden = false;
+
+          if (state.phase === "lobby") {
+            const rows = state.playerNames
+              .map((name) => {
+                const tags = [name === state.hostName && "host", name === state.myName && "you"]
+                  .filter(Boolean)
+                  .join(", ");
+                const tag = tags ? `<span class="player-tag">${tags}</span>` : "";
+                return `<li><span class="player-name">${escapeHtml(name)}${tag}</span></li>`;
+              })
+              .join("");
+            scoreboardElement.innerHTML =
+              `<h2 class="scoreboard-title">Players <span>${state.playerNames.length} / ${MAX_PLAYERS}</span></h2>` +
+              `<ul class="scoreboard-list names-only">${rows}</ul>`;
+            return;
+          }
+
+          const rows = currentStandings()
+            .map(
+              (row, index) => `
+          <li>
+            <span class="player-rank">${index + 1}</span>
+            <span class="player-name">${escapeHtml(row.username)}${youTag(row.username)}</span>
+            <span class="player-points">${formatScore(row.totalScore)}</span>
+          </li>`,
+            )
+            .join("");
+          const note =
+            state.phase === "finished"
+              ? `<p class="scoreboard-note">Final, out of ${state.totalRounds * 10}</p>`
+              : "";
+          scoreboardElement.innerHTML = `<h2 class="scoreboard-title">Leaderboard</h2>${note}<ol class="scoreboard-list">${rows}</ol>`;
+        }
+
+        // A paint chip: target colour on the left half, guess on the right.
+        function paintChip(target, guess, scoreLabel, animationDelay = 0) {
+          const targetStyle = target ? toCss(target) : "#ccc";
+          const guessHalf = guess
+            ? `<div class="chip-half" style="background:${toCss(guess)};--delay:${animationDelay}s">
+                 <span class="chip-score" style="color:${readableInkOn(guess)}">${scoreLabel}</span>
+               </div>`
+            : `<div class="chip-half missed" title="No guess"></div>`;
+          return `<div class="chip">
+            <div class="chip-half" style="background:${targetStyle};--delay:${animationDelay}s"></div>
+            ${guessHalf}
+          </div>`;
+        }
+
+        /* ════════════════════════════════════════════════════════════
+         * 5. WEBSOCKET
+         * ════════════════════════════════════════════════════════════ */
+
+        function connect(username, roomId) {
+          return new Promise((resolve, reject) => {
+            const protocol = location.protocol === "https:" ? "wss" : "ws";
+            const url =
+              `${protocol}://${location.host}/ws` +
+              `?username=${encodeURIComponent(username)}&room=${encodeURIComponent(roomId)}`;
+            const socket = new WebSocket(url);
+            let hasJoined = false;
+            state.socket = socket;
+            state.isLeaving = false;
+
+            socket.onmessage = (event) => {
+              let message;
+              try {
+                message = JSON.parse(event.data);
+              } catch {
+                return;
+              }
+              if (message.type === "room_state" && !hasJoined) {
+                hasJoined = true;
+                resolve(); // first message means we're in
+              }
+              handleServerMessage(message);
+            };
+
+            socket.onclose = (event) => {
+              if (!hasJoined) {
+                reject(
+                  new Error(
+                    CLOSE_REASON_MESSAGES[event.reason] ||
+                      "Couldn't join that room. Check the code and try again.",
+                  ),
+                );
+              } else if (state.socket === socket && !state.isLeaving) {
+                renderConnectionLost();
+              }
+            };
+          });
+        }
+
+        // One case per message type the server can send.
+        function handleServerMessage(message) {
+          const payload = message.payload || {};
+
+          switch (message.type) {
+            case "room_state": // sent once, right after joining
+              state.myName = payload.you;
+              state.roomId = payload.roomId;
+              state.hostName = payload.host;
+              state.totalRounds = payload.totalRounds || state.totalRounds;
+              state.playerNames = (payload.players || []).map((player) => player.username);
+              state.leaderboard = [];
+              state.phase = "lobby";
+              // Give the room its own history entry so Back can leave it.
+              // A shared link already points at the room.
+              try {
+                const url = `${location.pathname}?room=${encodeURIComponent(payload.roomId)}`;
+                if (roomFromUrl() === payload.roomId) history.replaceState(null, "", url);
+                else history.pushState(null, "", url);
+              } catch {}
+              renderLobby();
+              break;
+
+            case "player_joined":
+              if (!state.playerNames.includes(payload.username))
+                state.playerNames.push(payload.username);
+              if (state.phase === "lobby") renderScoreboard();
+              break;
+
+            case "player_left": {
+              state.playerNames = state.playerNames.filter((name) => name !== payload.username);
+              state.lockedInNames.delete(payload.username);
+              const hostChanged = !!payload.host && payload.host !== state.hostName;
+              if (payload.host) state.hostName = payload.host;
+
+              // A new host sees different buttons, so rebuild those two views.
+              if (hostChanged && state.phase === "lobby") renderLobby();
+              else if (hostChanged && state.phase === "finished") renderFinished();
+              else renderScoreboard();
+
+              if (state.phase === "guess") renderLockStatus();
+              break;
+            }
+
+            case "rounds_changed":
+              state.totalRounds = payload.totalRounds;
+              if (state.phase === "lobby") renderRoundsStepper();
+              break;
+
+            case "guess_submitted": // someone locked in (their colour stays secret)
+              state.lockedInNames.add(payload.username);
+              if (state.phase === "guess") renderLockStatus();
+              break;
+
+            case "phase_changed":
+              handlePhaseChange(payload);
+              break;
+          }
+        }
+
+        function handlePhaseChange(payload) {
+          state.phase = payload.phase;
+          state.currentRound = payload.round;
+          state.totalRounds = payload.totalRounds || state.totalRounds;
+
+          // Use the phase LENGTH, not the server's absolute deadline, so a device
+          // with a wrong clock still shows the right countdown. (Falls back to
+          // the deadline if durationMs isn't sent.)
+          const durationMs =
+            payload.durationMs ?? (payload.deadline ? payload.deadline - Date.now() : 0);
+          state.phaseEndsAt = durationMs > 0 ? Date.now() + durationMs : 0;
+
+          switch (payload.phase) {
+            case "lobby": // also reached again after "Play again"
+              state.leaderboard = [];
+              state.lockedInNames.clear();
+              renderLobby();
+              break;
+
+            case "countdown":
+              state.lockedInNames.clear();
+              renderCountdown();
+              break;
+
+            case "memorize":
+              state.targetColor = parseColor(payload.target) || FALLBACK_TARGET;
+              renderMemorize();
+              break;
+
+            case "guess":
+              renderGuess();
+              break;
+
+            case "reveal": {
+              const result = payload.result || {};
+              state.roundResult = {
+                target: parseColor(result.target),
+                entries: (result.entries || []).map((entry) => ({
+                  username: entry.username,
+                  guess: parseColor(entry.guess),
+                  score: Number(entry.score) || 0,
+                })),
+              };
+              state.leaderboard = payload.leaderboard || [];
+              renderReveal();
+              break;
+            }
+
+            case "finished":
+              state.leaderboard = payload.leaderboard || [];
+              renderFinished();
+              break;
+          }
+        }
+
+        function closeSession() {
+          state.isLeaving = true;
+          if (state.socket) state.socket.close();
+          state.socket = null;
+          state.phase = "home";
+          state.lockedInNames.clear();
+        }
+
+        function leaveRoom() {
+          closeSession();
+          try {
+            history.replaceState(null, "", location.pathname);
+          } catch {}
+          renderHome();
+        }
+
+        // Keep the screen in sync with Back/Forward. Joining pushes a room
+        // entry, so going back must close the socket instead of leaving it
+        // running behind the home screen.
+        window.addEventListener("popstate", () => {
+          const room = roomFromUrl();
+          if (!room) {
+            if (state.socket) closeSession();
+            renderHome();
+            return;
+          }
+          if (!state.socket || room !== state.roomId) {
+            if (state.socket) closeSession();
+            renderEntry("join");
+          }
+        });
+
+        /* ════════════════════════════════════════════════════════════
+         * 6. VIEWS  (one function per screen)
+         * ════════════════════════════════════════════════════════════ */
+        /* ── Home ── */
+        function renderHome() {
+          mountView(`
+      <header><h1 class="headline">hued.</h1></header>
+      <section class="intro">
+        <p>Colors are slippery. Find out how well you can hold one in your head.</p>
+        <p>We flash a color, you rebuild it from memory. Play with friends and see whose eyes are sharpest.</p>
+      </section>
+      <section class="button-row">
+        <button class="button ghost" id="join-room" type="button">Join a room</button>
+        <button class="button" id="create-room" type="button">Create a room</button>
+      </section>
+    `);
+          inCard("#join-room").onclick = () => renderEntry("join");
+          inCard("#create-room").onclick = () => renderEntry("create");
+        }
+
+        /* ── Name (+ room code when joining) ── */
+        function renderEntry(mode = "join") {
+          const isJoining = mode === "join";
+          mountView(`
+      <header class="topbar">
+        <button class="link-button" id="back" type="button">Back</button>
+      </header>
+      <form class="entry-form" id="entry-form" autocomplete="off" novalidate>
+        <label class="field">
+          <span>Your name</span>
+          <input id="name" placeholder="name" spellcheck="false" />
+        </label>
+        ${
+          isJoining
+            ? `<label class="field">
+                <span>Room code</span>
+                <input id="code" class="room-code-input" maxlength="5" placeholder="abcde" spellcheck="false" />
+              </label>`
+            : ""
+        }
+        <p class="error-text" id="error" role="alert"></p>
+        <div class="button-row">
+          <button class="button" id="submit" type="submit">${isJoining ? "Join room" : "Create room"}</button>
+        </div>
+      </form>
+    `);
+
+          const nameInput = inCard("#name");
+          nameInput.value = loadSavedName();
+
+          // A shared link looks like /?room=ABCDE, so prefill the code from it.
+          let prefilledCode = "";
+          if (isJoining) {
+            prefilledCode = roomFromUrl().slice(0, 5);
+            inCard("#code").value = prefilledCode;
+          }
+          (prefilledCode && nameInput.value ? inCard("#submit") : nameInput).focus();
+
+          const showError = (text) => (inCard("#error").textContent = text);
+
+          inCard("#entry-form").onsubmit = async (event) => {
+            event.preventDefault();
+            showError("");
+            const name = nameInput.value.trim().replace(/\s+/g, " ").toLowerCase();
+            let roomId = isJoining ? inCard("#code").value.trim().toUpperCase() : "";
+            if (!name) return showError("Enter a name to play.");
+            if ([...name].length > MAX_NAME_LEN)
+              return showError(`Names can be at most ${MAX_NAME_LEN} characters.`);
+            if (/[\p{Cc}\p{Cf}]/u.test(name))
+              return showError("Names can't contain control or invisible characters.");
+            if (isJoining && !roomId) return showError("Enter the room code to join.");
+
+            inCard("#submit").disabled = true;
+            try {
+              saveName(name);
+              if (!isJoining) {
+                const response = await fetch("/room", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ rounds: 5 }),
+                });
+                if (!response.ok) throw new Error("Couldn't create a room. Try again.");
+                roomId = (await response.json()).id;
+              }
+              await connect(name, roomId); // success -> server sends room_state -> lobby
+            } catch (error) {
+              showError(
+                error instanceof TypeError
+                  ? "Can't reach the server. Check that it's running."
+                  : error.message || "Something went wrong.",
+              );
+              inCard("#submit").disabled = false;
+            }
+          };
+          inCard("#back").onclick = renderHome;
+        }
+
+        /* ── Disconnected ── */
+        function renderConnectionLost() {
+          state.phase = "home";
+          mountView(`
+      <div class="center-stack">
+        <p class="muted">Connection lost</p>
+        <p style="margin-top:8px;max-width:320px">You were disconnected from the room.</p>
+      </div>
+      <div class="button-row"><button class="button" id="restart" type="button">Back to start</button></div>
+    `);
+          inCard("#restart").onclick = leaveRoom;
+        }
+
+        /* ── Lobby ── */
+        function renderLobby() {
+          const host = isHost();
+          mountView(`
+      <header class="topbar">
+        <button class="link-button" id="leave" type="button">Leave</button>
+      </header>
+      <section class="lobby">
+        <div class="room-code-row">
+          <div class="room-code" aria-label="Room code">${escapeHtml(state.roomId)}</div>
+          <button class="button small ghost" id="copy-link" type="button">Copy link</button>
+        </div>
+        <p class="lobby-hint">Share the code or link. Players who join appear in the list.</p>
+      </section>
+      <footer class="card-footer">
+        <div class="rounds-stepper">
+          ${host ? '<button class="step-button" id="fewer" type="button" aria-label="Fewer rounds">−</button>' : ""}
+          <div class="rounds-count" id="rounds-count"></div>
+          ${host ? '<button class="step-button" id="more" type="button" aria-label="More rounds">+</button>' : ""}
+          <span class="muted" style="font-weight:600">rounds</span>
+        </div>
+        ${
+          host
+            ? '<button class="button" id="start" type="button">Start game</button>'
+            : `<p class="waiting-text muted">Waiting for <span style="color:var(--ink)">${escapeHtml(state.hostName)}</span> to start</p>`
+        }
+      </footer>
+    `);
+
+          renderRoundsStepper();
+          inCard("#leave").onclick = leaveRoom;
+
+          inCard("#copy-link").onclick = async (event) => {
+            const button = event.currentTarget;
+            const link = `${location.origin}/?room=${state.roomId}`;
+            try {
+              await navigator.clipboard.writeText(link);
+              button.textContent = "Copied";
+            } catch {
+              button.textContent = link; // clipboard blocked: show the link instead
+            }
+            setTimeout(() => (button.textContent = "Copy link"), 1800);
+          };
+
+          if (host) {
+            // The +/- buttons are disabled at the limits (see renderRoundsStepper).
+            inCard("#fewer").onclick = () =>
+              sendMessage("rounds_changed", { totalRounds: state.totalRounds - 1 });
+            inCard("#more").onclick = () =>
+              sendMessage("rounds_changed", { totalRounds: state.totalRounds + 1 });
+            inCard("#start").onclick = () => {
+              inCard("#start").disabled = true;
+              sendMessage("start");
+            };
+          }
+        }
+
+        function renderRoundsStepper() {
+          const count = inCard("#rounds-count");
+          if (!count) return;
+          count.textContent = state.totalRounds;
+          if (inCard("#fewer")) inCard("#fewer").disabled = state.totalRounds <= MIN_ROUNDS;
+          if (inCard("#more")) inCard("#more").disabled = state.totalRounds >= MAX_ROUNDS;
+        }
+
+        /* ── Countdown (3, 2, 1) ── */
+        function renderCountdown() {
+          mountView(`
+      <div class="center-stack">
+        <p class="muted">Round ${state.currentRound} of ${state.totalRounds}</p>
+        <div class="countdown-number" id="countdown">3</div>
+      </div>
+    `);
+          state.onTick = () => (inCard("#countdown").textContent = secondsUntilPhaseEnds());
+        }
+
+        /* ── Memorize: the whole card becomes the target colour ── */
+        function renderMemorize() {
+          const target = state.targetColor;
+          mountView(
+            `
+      <div class="hud">
+        <div class="hud-label">Round ${state.currentRound} of ${state.totalRounds}<small>Remember this color</small></div>
+        <div class="hud-seconds" id="seconds">5</div>
+      </div>
+    `,
+            { background: toCss(target), ink: readableInkOn(target) },
+          );
+          state.onTick = () => (inCard("#seconds").textContent = secondsUntilPhaseEnds());
+        }
+
+        /* ── Guess: three sliders; the card shows your current guess ── */
+        function sliderRow(id, label, max) {
+          return `
+      <label class="slider-row">
+        <span>${label}</span>
+        <input type="range" id="${id}" min="0" max="${max}" step="1" value="0" />
+        <output id="${id}-value" for="${id}"></output>
+      </label>`;
+        }
+
+        function renderGuess() {
+          state.guess = { ...STARTING_GUESS };
+          state.hasLockedGuess = false;
+
+          mountView(
+            `
+      <div class="hud">
+        <div class="hud-label">Round ${state.currentRound} of ${state.totalRounds}<small>Recreate the color</small></div>
+        <div class="hud-seconds" id="seconds">20</div>
+      </div>
+      <section class="controls">
+        ${sliderRow("h", "Hue", 359)}
+        ${sliderRow("s", "Saturation", 100)}
+        ${sliderRow("l", "Lightness", 100)}
+        <div class="controls-footer">
+          <p class="muted" id="lock-status"></p>
+          <button class="button" id="lock" type="button">Lock in</button>
+        </div>
+      </section>
+    `,
+            { className: "compact", background: toCss(state.guess) },
+          );
+
+          for (const channel of ["h", "s", "l"]) {
+            const slider = inCard("#" + channel);
+            slider.value = state.guess[channel];
+            slider.oninput = () => {
+              if (state.hasLockedGuess) return;
+              state.guess[channel] = Number(slider.value);
+              paintGuess();
+            };
+          }
+          inCard("#lock").onclick = () => lockInGuess(false);
+
+          paintGuess();
+          renderLockStatus();
+
+          // Whatever is on screen when time runs out gets submitted automatically.
+          // The on-screen clock counts down to that same moment.
+          const submitInMs = Math.max(0, msUntilPhaseEnds() - SUBMIT_LEAD_MS);
+          if (state.phaseEndsAt)
+            state.viewTimeouts.push(setTimeout(() => lockInGuess(true), submitInMs));
+          state.onTick = () =>
+            (inCard("#seconds").textContent = Math.ceil(
+              Math.max(0, msUntilPhaseEnds() - SUBMIT_LEAD_MS) / 1000,
+            ));
+        }
+
+        // Repaint the card background, slider tracks and numbers for the current guess.
+        function paintGuess() {
+          const { h, s, l } = state.guess;
+          cardElement.style.background = toCss(state.guess);
+          cardElement.style.setProperty("--card-ink", readableInkOn(state.guess));
+
+          const hueStops = [0, 60, 120, 180, 240, 300, 359]
+            .map((hue) => `hsl(${hue} ${s}% ${l}%)`)
+            .join(",");
+          inCard("#h").style.setProperty("--track", `linear-gradient(to right, ${hueStops})`);
+          inCard("#s").style.setProperty(
+            "--track",
+            `linear-gradient(to right, hsl(${h} 0% ${l}%), hsl(${h} 100% ${l}%))`,
+          );
+          inCard("#l").style.setProperty(
+            "--track",
+            `linear-gradient(to right, hsl(${h} ${s}% 0%), hsl(${h} ${s}% 50%), hsl(${h} ${s}% 100%))`,
+          );
+          inCard("#h-value").textContent = h;
+          inCard("#s-value").textContent = s;
+          inCard("#l-value").textContent = l;
+        }
+
+        function renderLockStatus() {
+          const status = inCard("#lock-status");
+          if (!status) return;
+          const lockedCount = Math.min(state.lockedInNames.size, state.playerNames.length);
+          status.textContent = state.hasLockedGuess
+            ? `Locked in. ${lockedCount} of ${state.playerNames.length} ready`
+            : `${lockedCount} of ${state.playerNames.length} locked in`;
+        }
+
+        function lockInGuess(wasAutomatic) {
+          if (state.hasLockedGuess || state.phase !== "guess") return;
+          state.hasLockedGuess = true;
+          sendMessage("guess_submitted", { ...state.guess });
+
+          for (const channel of ["h", "s", "l"]) inCard("#" + channel).disabled = true;
+          const button = inCard("#lock");
+          button.disabled = true;
+          button.textContent = wasAutomatic ? "Time's up" : "Locked in";
+          renderLockStatus();
+        }
+
+        /* ── Reveal: one chip per player (target left, guess right) ── */
+        function renderReveal() {
+          const { target, entries } = state.roundResult;
+          const playerCount = entries.length;
+          const isLastRound = state.currentRound >= state.totalRounds;
+          const gridClass =
+            playerCount === 1 ? "one-player" : playerCount === 2 ? "two-players" : "";
+
+          const figures = entries
+            .map((entry, index) => {
+              const you = entry.username === state.myName ? " <span>(you)</span>" : "";
+              return `
+          <figure>
+            ${paintChip(target, entry.guess, formatScore(entry.score), Math.min(index, 8) * 0.07)}
+            <figcaption class="chip-caption">${escapeHtml(entry.username)}${you}</figcaption>
+          </figure>`;
+            })
+            .join("");
+
+          mountView(`
+      <header>
+        <h2 class="reveal-title">Round ${state.currentRound}<span> of ${state.totalRounds}</span></h2>
+      </header>
+      <p class="reveal-legend">Target on the left, your guess on the right</p>
+      <div class="chip-grid ${gridClass}">${figures}</div>
+      <footer class="reveal-footer">
+        <p class="muted">${isLastRound ? "Final results in " : "Next round in "}<span id="seconds">5</span></p>
+      </footer>
+    `);
+          state.onTick = () => (inCard("#seconds").textContent = secondsUntilPhaseEnds());
+        }
+
+        /* ── Finished: winner(s) + play again (full scores are in the leaderboard) ── */
+        function renderFinished() {
+          const standings = currentStandings(); // highest first
+          const topScore = standings.length ? standings[0].totalScore : 0;
+          const winners = standings.filter((row) => row.totalScore === topScore);
+          const maxScore = state.totalRounds * 10;
+
+          const champions = winners
+            .map(
+              (row) => `
+          <article class="winner-card">
+            <p class="winner-label">Winner</p>
+            <h2 class="winner-name">${escapeHtml(row.username)}${youTag(row.username)}</h2>
+            <p class="winner-score">${formatScore(row.totalScore)}<span> / ${maxScore}</span></p>
+          </article>`,
+            )
+            .join("");
+
+          mountView(`
+      <header class="topbar">
+        <button class="link-button" id="leave" type="button">Leave</button>
+      </header>
+      <div class="scroll-area finished">${champions}</div>
+      <footer class="card-footer">
+        ${
+          isHost()
+            ? '<button class="button" id="replay" type="button">Play again</button>'
+            : `<p class="waiting-text muted">Waiting for <span style="color:var(--ink)">${escapeHtml(state.hostName)}</span> to play again</p>`
+        }
+      </footer>
+    `);
+
+          inCard("#leave").onclick = leaveRoom;
+          if (inCard("#replay")) {
+            inCard("#replay").onclick = () => {
+              inCard("#replay").disabled = true;
+              sendMessage("replay");
+            };
+          }
+        }
+
+        /* ════════════════════════════════════════════════════════════
+         * 7. BOOT
+         * ════════════════════════════════════════════════════════════ */
+
+        // Opening a shared link (/?room=ABCDE) skips the home screen.
+        if (roomFromUrl()) renderEntry("join");
+        else renderHome();
+      })();
+    </script>
+  </body>
+</html>
