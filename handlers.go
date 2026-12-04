@@ -62,9 +62,14 @@ func (h *hub) setupRoutes() *http.ServeMux {
 		w.Write(homePage)
 	})
 
-	mux.HandleFunc("POST /room", h.handleCreateRoom)
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("OK"))
+	})
 
+	mux.HandleFunc("POST /room", h.handleCreateRoom)
 	mux.HandleFunc("GET /ws", h.handleWS)
+
 	return mux
 }
 
