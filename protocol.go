@@ -57,12 +57,6 @@ func encode(t string, payload any) []byte {
 		log.Printf("encode %q payload: %v", t, err)
 		raw = []byte("null")
 	}
-	b, err := json.Marshal(envelope{Type: t, Payload: raw})
-	if err != nil {
-		// The envelope only holds a string and a RawMessage, so this cannot
-		// normally happen. Keep the wire format valid if it ever does.
-		log.Printf("encode %q envelope: %v", t, err)
-		return []byte(`{"type":"error","payload":{"message":"internal error"}}`)
-	}
+	b, _ := json.Marshal(envelope{Type: t, Payload: raw})
 	return b
 }
