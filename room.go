@@ -5,6 +5,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/coder/websocket"
 )
 
 type phase string
@@ -100,6 +102,21 @@ func (r *room) stopIdle() {
 	r.idleC = nil
 }
 
+func (r *room) closeConns() {
+	var wg sync.WaitGroup
+	for _, p := range r.players {
+		if p.ws == nil {
+			continue
+		}
+		wg.Add(1)
+		go func(p *player) {
+			defer wg.Done()
+			p.ws.Close(websocket.StatusGoingAway, "server shutting down")
+		}(p)
+	}
+	wg.Wait()
+}
+
 func (r *room) run() {
 	defer r.stopTimer()
 	defer r.stopIdle()
@@ -127,6 +144,9 @@ func (r *room) run() {
 				return
 			}
 			r.idleC = nil
+		case <-r.quit:
+			r.closeConns()
+			return
 		}
 	}
 }

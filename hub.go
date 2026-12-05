@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"math/rand/v2"
 	"sync"
@@ -68,7 +69,7 @@ func (h *hub) getRoom(id string) (*room, bool) {
 	return rm, ok
 }
 
-func (h *hub) shutdown() {
+func (h *hub) shutdown(ctx context.Context) {
 	h.mu.RLock()
 	rooms := make([]*room, 0, len(h.rooms))
 	for _, rm := range h.rooms {
@@ -77,5 +78,13 @@ func (h *hub) shutdown() {
 	h.mu.RUnlock()
 	for _, rm := range rooms {
 		rm.stop()
+	}
+
+	for _, rm := range rooms {
+		select {
+		case <-rm.done:
+		case <-ctx.Done():
+			return
+		}
 	}
 }
