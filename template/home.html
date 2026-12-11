@@ -57,6 +57,41 @@
         color: var(--muted);
       }
 
+      /* ───────── Toasts ───────── */
+
+      .toast-stack {
+        position: fixed;
+        left: 50%;
+        bottom: 24px;
+        z-index: 50;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        width: max-content;
+        max-width: calc(100vw - 32px);
+        transform: translateX(-50%);
+        pointer-events: none;
+      }
+      .toast {
+        padding: 10px 18px;
+        border-radius: 999px;
+        background: rgba(20, 23, 28, 0.92);
+        color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+        box-shadow: 0 8px 24px -8px rgba(20, 23, 28, 0.5);
+        opacity: 0;
+        transform: translateY(8px) scale(0.98);
+        transition:
+          opacity 0.2s ease,
+          transform 0.2s ease;
+      }
+      .toast.show {
+        opacity: 1;
+        transform: none;
+      }
+
       /* ───────── Layout ───────── */
 
       .stage {
@@ -710,7 +745,8 @@
           animation: none;
         }
         .button,
-        .card {
+        .card,
+        .toast {
           transition: none;
         }
       }
@@ -722,6 +758,7 @@
       <main class="card" id="card"></main>
       <aside class="scoreboard" id="scoreboard" hidden aria-label="Players and scores"></aside>
     </div>
+    <div class="toast-stack" id="toasts" role="status" aria-live="polite"></div>
 
     <script>
       (() => {
@@ -752,6 +789,7 @@
 
         const cardElement = document.getElementById("card");
         const scoreboardElement = document.getElementById("scoreboard");
+        const toastStackElement = document.getElementById("toasts");
         const inCard = (selector) => cardElement.querySelector(selector);
 
         /* ════════════════════════════════════════════════════════════
@@ -850,6 +888,24 @@
 
         const roomFromUrl = () =>
           (new URLSearchParams(location.search).get("room") || "").toUpperCase();
+
+        const MAX_TOASTS = 3;
+        const TOAST_MS = 2600;
+
+        function showToast(message) {
+          while (toastStackElement.children.length >= MAX_TOASTS) {
+            toastStackElement.firstElementChild.remove();
+          }
+          const toast = document.createElement("div");
+          toast.className = "toast";
+          toast.textContent = message;
+          toastStackElement.appendChild(toast);
+          requestAnimationFrame(() => toast.classList.add("show"));
+          setTimeout(() => {
+            toast.classList.remove("show");
+            setTimeout(() => toast.remove(), 250);
+          }, TOAST_MS);
+        }
 
         function sendMessage(type, payload) {
           if (state.socket && state.socket.readyState === WebSocket.OPEN) {
@@ -1016,6 +1072,7 @@
             case "player_joined":
               if (!state.playerNames.includes(payload.username))
                 state.playerNames.push(payload.username);
+              showToast(`${payload.username} joined`);
               if (state.phase === "lobby") renderScoreboard();
               break;
 
@@ -1024,6 +1081,11 @@
               state.lockedInNames.delete(payload.username);
               const hostChanged = !!payload.host && payload.host !== state.hostName;
               if (payload.host) state.hostName = payload.host;
+              showToast(
+                hostChanged
+                  ? `${payload.username} left · ${payload.host} is now host`
+                  : `${payload.username} left`,
+              );
 
               // A new host sees different buttons, so rebuild those two views.
               if (hostChanged && state.phase === "lobby") renderLobby();
