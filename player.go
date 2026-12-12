@@ -54,10 +54,23 @@ func (p *player) pingLoop(ctx context.Context) {
 	}
 }
 
+func (p *player) leave(room *room) {
+	req := leaveReq{player: p, done: make(chan struct{})}
+	select {
+	case room.leave <- req:
+	case <-room.done:
+		return
+	}
+	select {
+	case <-req.done:
+	case <-room.done:
+	}
+}
+
 // readLoop reads messages from the socket and forwards it to the room
 func (p *player) readLoop(ctx context.Context, room *room) {
 	defer p.ws.CloseNow()
-	defer post(room, room.leave, p)
+	defer p.leave(room)
 
 	for {
 		_, data, err := p.ws.Read(ctx)
@@ -96,6 +109,8 @@ func (p *player) readLoop(ctx context.Context, room *room) {
 			if !post(room, room.replay, p) {
 				return
 			}
+		case "leave":
+			return
 		}
 	}
 }

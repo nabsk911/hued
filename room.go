@@ -34,6 +34,11 @@ type joinReq struct {
 	result chan error
 }
 
+type leaveReq struct {
+	player *player
+	done   chan struct{}
+}
+
 type guessMsg struct {
 	player *player
 	color  hsl
@@ -60,7 +65,7 @@ type room struct {
 	targetColor   hsl
 
 	join     chan joinReq
-	leave    chan *player
+	leave    chan leaveReq
 	guess    chan guessMsg
 	start    chan *player
 	replay   chan *player
@@ -81,7 +86,7 @@ func newRoom(id string, totalRounds int) *room {
 		totalRounds: totalRounds,
 		setRounds:   make(chan roundsMsg),
 		join:        make(chan joinReq),
-		leave:       make(chan *player, 16),
+		leave:       make(chan leaveReq, 16),
 		guess:       make(chan guessMsg, 16),
 		start:       make(chan *player, 4),
 		replay:      make(chan *player, 4),
@@ -129,8 +134,10 @@ func (r *room) run() {
 		select {
 		case req := <-r.join:
 			r.handleJoin(req)
-		case player := <-r.leave:
-			if r.handleLeave(player) {
+		case req := <-r.leave:
+			last := r.handleLeave(req.player)
+			close(req.done)
+			if last {
 				return
 			}
 		case player := <-r.start:

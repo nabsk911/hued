@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"testing"
+	"time"
 )
 
 func newTestRoom(t *testing.T, rounds int) *room {
@@ -67,6 +68,34 @@ func TestJoinRejections(t *testing.T) {
 			t.Fatalf("err = %v, want game already started", err)
 		}
 	})
+}
+
+func TestLeaveAppliesBeforeReturning(t *testing.T) {
+	r := newRoom("ABCD3", 3)
+	go r.run()
+
+	p := newPlayer("nabs", nil)
+	req := joinReq{player: p, result: make(chan error, 1)}
+	select {
+	case r.join <- req:
+	case <-time.After(time.Second):
+		t.Fatal("join timed out")
+	}
+	if err := <-req.result; err != nil {
+		t.Fatalf("join: %v", err)
+	}
+	if !r.joinable.Load() {
+		t.Fatal("a one-player lobby should be joinable")
+	}
+
+	p.leave(r)
+
+	if len(r.players) != 0 {
+		t.Fatalf("players = %d after leave, want 0", len(r.players))
+	}
+	if r.joinable.Load() {
+		t.Fatal("room still joinable after its last player left")
+	}
 }
 
 func TestGuessSubmitted(t *testing.T) {

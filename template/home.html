@@ -829,6 +829,7 @@
           // connection
           socket: null,
           isLeaving: false, // true when WE closed the socket (so don't show "connection lost")
+          closing: null, // resolves when the socket we just closed has fully closed
 
           // room
           myName: "",
@@ -1056,6 +1057,7 @@
             let hasJoined = false;
             state.socket = socket;
             state.isLeaving = false;
+            state.closing = null;
 
             socket.onmessage = (event) => {
               let message;
@@ -1089,6 +1091,13 @@
         // Ask the server for any open lobby. Throws a tagged error when none
         // exist so callers can say there are no rooms.
         async function requestRandomRoom() {
+          // On "leave" the server applies the leave first and then drops the
+          // socket. Wait for that close so matchmaking can't hand us back the
+          // room we just left while our old name is still in it.
+          if (state.closing) {
+            await state.closing;
+            state.closing = null;
+          }
           const response = await fetch("/room/random", { method: "POST" });
           if (response.status === 404) {
             const error = new Error("No open rooms right now.");
@@ -1222,10 +1231,38 @@
 
         function closeSession() {
           state.isLeaving = true;
-          if (state.socket) state.socket.close();
+          const socket = state.socket;
           state.socket = null;
           state.phase = "home";
           state.lockedInNames.clear();
+          if (!socket) return;
+
+          // Tell the server we're leaving. It applies the leave (room stops
+          // being joinable / gets deleted) and only then closes the socket, so
+          // the close event below means the leave is done. A plain close frame
+          // isn't enough: the library replies to it before the leave is run.
+          if (socket.readyState === WebSocket.OPEN) {
+            try {
+              socket.send(JSON.stringify({ type: "leave" }));
+            } catch {}
+          }
+
+          if (socket.readyState !== WebSocket.CLOSED) {
+            state.closing = new Promise((resolve) => {
+              let settled = false;
+              let timer = 0;
+              const finish = () => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                resolve();
+              };
+              // Fall back after a moment in case the close never completes.
+              timer = setTimeout(finish, 1500);
+              socket.addEventListener("close", finish, { once: true });
+            });
+          }
+          socket.close();
         }
 
         function leaveRoom() {
