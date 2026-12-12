@@ -20,7 +20,7 @@
         --ground: #e9edf2;
         --surface: #ffffff;
         --ink: #14171c;
-        --muted: #7a828e;
+        --muted: #5f6773;
         --line: #dfe3e8;
         --danger: #d6392f;
         --radius: 28px;
@@ -52,6 +52,12 @@
       :focus-visible {
         outline: 3px solid currentColor;
         outline-offset: 3px;
+      }
+      /* Views are focused programmatically so screen readers announce them;
+         a ring around a whole screen or heading is just visual noise. */
+      [tabindex="-1"]:focus,
+      [tabindex="-1"]:focus-visible {
+        outline: none;
       }
       .muted {
         color: var(--muted);
@@ -149,6 +155,9 @@
       }
 
       .link-button {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
         background: none;
         border: 0;
         padding: 8px 0;
@@ -226,9 +235,13 @@
       .home-alt {
         margin-top: 14px;
         text-align: center;
+        font-size: 15px;
       }
       .home-alt .link-button {
+        min-height: 0;
+        padding: 0;
         font-size: 15px;
+        vertical-align: baseline;
       }
       .intro p + p {
         margin-top: 14px;
@@ -277,19 +290,6 @@
         color: var(--danger);
         font-size: 15px;
         font-weight: 600;
-      }
-      .create-instead {
-        align-self: flex-start;
-        margin-top: -14px;
-        padding: 0;
-        font-size: 15px;
-        color: var(--muted);
-        text-decoration: underline;
-        text-underline-offset: 3px;
-      }
-      .create-instead:hover {
-        color: var(--ink);
-        text-decoration-thickness: 2px;
       }
 
       /* ───────── Lobby ───────── */
@@ -738,6 +738,12 @@
         .card.compact {
           padding: 18px;
         }
+        .button-row {
+          flex-wrap: wrap;
+        }
+        .button-row .button {
+          flex: 1 1 140px;
+        }
         .headline {
           font-size: clamp(56px, 16vw, 76px);
         }
@@ -949,6 +955,8 @@
           state.viewTimeouts = [];
         }
 
+        let hasMountedView = false;
+
         // Replace the card's contents. Every screen goes through here.
         function mountView(html, options = {}) {
           clearViewTimers();
@@ -957,6 +965,15 @@
           cardElement.style.setProperty("--card-ink", options.ink || "var(--ink)");
           cardElement.innerHTML = html;
           renderScoreboard();
+
+          // Keep keyboard and screen-reader users oriented when the screen
+          // changes, instead of dropping focus onto a removed element.
+          if (hasMountedView) {
+            const focusTarget = cardElement.querySelector("h1, h2") || cardElement;
+            focusTarget.setAttribute("tabindex", "-1");
+            focusTarget.focus({ preventScroll: true });
+          }
+          hasMountedView = true;
         }
 
         // Server leaderboard (or zeros before the first reveal), minus anyone who left.
@@ -1056,17 +1073,30 @@
 
             socket.onclose = (event) => {
               if (!hasJoined) {
-                reject(
-                  new Error(
-                    CLOSE_REASON_MESSAGES[event.reason] ||
-                      "Couldn't join that room. Check the code and try again.",
-                  ),
+                const error = new Error(
+                  CLOSE_REASON_MESSAGES[event.reason] ||
+                    "Couldn't join that room. Check the code and try again.",
                 );
+                error.code = event.reason || "join_failed";
+                reject(error);
               } else if (state.socket === socket && !state.isLeaving) {
                 renderConnectionLost();
               }
             };
           });
+        }
+
+        // Ask the server for any open lobby. Throws a tagged error when none
+        // exist so callers can say there are no rooms.
+        async function requestRandomRoom() {
+          const response = await fetch("/room/random", { method: "POST" });
+          if (response.status === 404) {
+            const error = new Error("No open rooms right now.");
+            error.code = "no_rooms";
+            throw error;
+          }
+          if (!response.ok) throw new Error("Couldn't find a room. Try again.");
+          return (await response.json()).id;
         }
 
         // One case per message type the server can send.
@@ -1241,16 +1271,41 @@
         <button class="link-button" id="join-room" type="button">Have a code? Join a room</button>
       </p>
     `);
-          inCard("#join-random").onclick = () => renderEntry("random");
+
+          const randomButton = inCard("#join-random");
+          const randomLabel = randomButton.textContent;
+
+          // Find an open lobby first, then show the join form with its code
+          // filled in so the player can see where they're going.
+          randomButton.onclick = async () => {
+            randomButton.disabled = true;
+            randomButton.setAttribute("aria-busy", "true");
+            randomButton.textContent = "Finding a room…";
+            try {
+              const roomId = await requestRandomRoom();
+              renderEntry("join", roomId, true);
+            } catch (error) {
+              randomButton.disabled = false;
+              randomButton.removeAttribute("aria-busy");
+              randomButton.textContent = randomLabel;
+              showToast(
+                error.code === "no_rooms"
+                  ? "No open rooms right now — create one instead."
+                  : error instanceof TypeError
+                    ? "Can't reach the server. Check that it's running."
+                    : error.message || "Something went wrong.",
+              );
+            }
+          };
+
           inCard("#join-room").onclick = () => renderEntry("join");
           inCard("#create-room").onclick = () => renderEntry("create");
         }
 
         /* ── Name (+ room code when joining by code) ── */
-        function renderEntry(mode = "join") {
+        function renderEntry(mode = "join", presetCode = "", isRandom = false) {
           const isJoining = mode === "join";
-          const isRandom = mode === "random";
-          const submitLabel = isJoining ? "Join room" : isRandom ? "Find a room" : "Create room";
+          const submitLabel = isJoining ? "Join a room" : "Create a room";
           mountView(`
       <header class="topbar">
         <button class="link-button" id="back" type="button">Back</button>
@@ -1269,11 +1324,6 @@
             : ""
         }
         <p class="error-text" id="error" role="alert"></p>
-        ${
-          isRandom
-            ? `<button class="link-button create-instead" id="create-instead" type="button" hidden>Create a room instead</button>`
-            : ""
-        }
         <div class="button-row">
           <button class="button" id="submit" type="submit">${submitLabel}</button>
         </div>
@@ -1283,20 +1333,62 @@
           const nameInput = inCard("#name");
           nameInput.value = loadSavedName();
 
-          // A shared link looks like /?room=ABCDE, so prefill the code from it.
+          // A shared link looks like /?room=ABCDE; a random join passes the
+          // room it found. Either way, prefill the code.
           let prefilledCode = "";
           if (isJoining) {
-            prefilledCode = roomFromUrl().slice(0, 5);
+            prefilledCode = (presetCode || roomFromUrl()).slice(0, 5).toUpperCase();
             inCard("#code").value = prefilledCode;
           }
           (prefilledCode && nameInput.value ? inCard("#submit") : nameInput).focus();
 
           const showError = (text) => (inCard("#error").textContent = text);
+          const submitButton = inCard("#submit");
+          const resetSubmit = () => {
+            submitButton.disabled = false;
+            submitButton.removeAttribute("aria-busy");
+            submitButton.textContent = submitLabel;
+          };
+
+          // A random room can fill up or start while the player edits their
+          // name. If they kept our suggested code, quietly try another room.
+          const randomCode = isRandom ? presetCode.slice(0, 5).toUpperCase() : "";
+
+          async function connectForJoin(name, roomId) {
+            let retries = 0;
+            while (true) {
+              try {
+                await connect(name, roomId);
+                return;
+              } catch (error) {
+                const keptSuggestedCode =
+                  randomCode && inCard("#code").value.trim().toUpperCase() === roomId;
+                const retryable =
+                  !error.code ||
+                  ["room full", "game already started", "room_closed", "join_failed"].includes(
+                    error.code,
+                  );
+                if (
+                  !keptSuggestedCode ||
+                  !retryable ||
+                  error instanceof TypeError ||
+                  retries >= 2
+                )
+                  throw error;
+
+                retries++;
+                submitButton.textContent = "Finding another room…";
+                roomId = await requestRandomRoom();
+                inCard("#code").value = roomId;
+                showToast(`That room was unavailable — trying ${roomId}.`);
+                submitButton.textContent = "Joining…";
+              }
+            }
+          }
 
           inCard("#entry-form").onsubmit = async (event) => {
             event.preventDefault();
             showError("");
-            if (inCard("#create-instead")) inCard("#create-instead").hidden = true;
             const name = nameInput.value.trim().replace(/\s+/g, " ").toLowerCase();
             let roomId = isJoining ? inCard("#code").value.trim().toUpperCase() : "";
             if (!name) return showError("Enter a name to play.");
@@ -1306,19 +1398,12 @@
               return showError("Names can't contain control or invisible characters.");
             if (isJoining && !roomId) return showError("Enter the room code to join.");
 
-            inCard("#submit").disabled = true;
+            submitButton.disabled = true;
+            submitButton.setAttribute("aria-busy", "true");
+            submitButton.textContent = isJoining ? "Joining…" : "Creating…";
             try {
               saveName(name);
-              if (isRandom) {
-                const response = await fetch("/room/random", { method: "POST" });
-                if (response.status === 404) {
-                  const noRooms = new Error("No open rooms right now.");
-                  noRooms.code = "no_rooms";
-                  throw noRooms;
-                }
-                if (!response.ok) throw new Error("Couldn't find a room. Try again.");
-                roomId = (await response.json()).id;
-              } else if (!isJoining) {
+              if (!isJoining) {
                 const response = await fetch("/room", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
@@ -1327,23 +1412,16 @@
                 if (!response.ok) throw new Error("Couldn't create a room. Try again.");
                 roomId = (await response.json()).id;
               }
-              await connect(name, roomId); // success -> server sends room_state -> lobby
+              await connectForJoin(name, roomId); // success -> room_state -> lobby
             } catch (error) {
-              if (error.code === "no_rooms") {
-                showError("No open rooms right now.");
-                inCard("#create-instead").hidden = false;
-              } else {
-                showError(
-                  error instanceof TypeError
-                    ? "Can't reach the server. Check that it's running."
-                    : error.message || "Something went wrong.",
-                );
-              }
-              inCard("#submit").disabled = false;
+              showError(
+                error instanceof TypeError
+                  ? "Can't reach the server. Check that it's running."
+                  : error.message || "Something went wrong.",
+              );
+              resetSubmit();
             }
           };
-          if (inCard("#create-instead"))
-            inCard("#create-instead").onclick = () => renderEntry("create");
           inCard("#back").onclick = renderHome;
         }
 
@@ -1504,8 +1582,9 @@
           if (state.phaseEndsAt)
             state.viewTimeouts.push(setTimeout(() => lockInGuess(true), submitInMs));
           state.onTick = () =>
-            (inCard("#seconds").textContent = Math.ceil(
-              Math.max(0, msUntilPhaseEnds() - SUBMIT_LEAD_MS) / 1000,
+            (inCard("#seconds").textContent = Math.max(
+              1,
+              Math.ceil(Math.max(0, msUntilPhaseEnds() - SUBMIT_LEAD_MS) / 1000),
             ));
         }
 
@@ -1576,7 +1655,7 @@
       <header>
         <h2 class="reveal-title">Round ${state.currentRound}<span> of ${state.totalRounds}</span></h2>
       </header>
-      <p class="reveal-legend">Target on the left, your guess on the right</p>
+      <p class="reveal-legend">Left is the target, right is the guess</p>
       <div class="chip-grid ${gridClass}">${figures}</div>
       <footer class="reveal-footer">
         <p class="muted">${isLastRound ? "Final results in " : "Next round in "}<span id="seconds">5</span></p>
