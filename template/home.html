@@ -62,6 +62,9 @@
       .muted {
         color: var(--muted);
       }
+      .host-name {
+        color: var(--ink);
+      }
 
       /* ───────── Toasts ───────── */
 
@@ -122,36 +125,28 @@
         overflow: hidden;
         transition: background-color 0.4s ease;
       }
-
       .card.compact {
         padding: 22px;
       }
 
+      .scroll-area,
+      .scoreboard,
+      .chip-grid {
+        overflow-y: auto;
+        scrollbar-width: thin;
+      }
       .scroll-area {
         flex: 1;
         min-height: 0;
-        overflow-y: auto;
-        scrollbar-width: thin;
       }
 
       /* ───────── Shared pieces ───────── */
 
       .topbar {
+        flex: none;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        flex: none;
-      }
-
-      .logo {
-        display: flex;
-        width: 48px;
-        height: 30px;
-        border-radius: 9px;
-        overflow: hidden;
-      }
-      .logo i {
-        flex: 1;
       }
 
       .link-button {
@@ -232,6 +227,9 @@
         line-height: 1.4;
         color: var(--muted);
       }
+      .intro p + p {
+        margin-top: 14px;
+      }
       .home-alt {
         margin-top: 14px;
         text-align: center;
@@ -242,9 +240,6 @@
         padding: 0;
         font-size: 15px;
         vertical-align: baseline;
-      }
-      .intro p + p {
-        margin-top: 14px;
       }
 
       /* ───────── Entry form ───────── */
@@ -332,6 +327,7 @@
         display: flex;
         align-items: center;
         gap: 10px;
+        font-weight: 600;
       }
       .step-button {
         width: 42px;
@@ -373,8 +369,6 @@
         width: 240px;
         max-height: 620px;
         margin-left: 28px;
-        overflow-y: auto;
-        scrollbar-width: thin;
       }
       .scoreboard-title {
         display: flex;
@@ -512,26 +506,25 @@
         background: transparent;
         cursor: pointer;
       }
-
       input[type="range"]:disabled {
         cursor: default;
         opacity: 0.5;
       }
 
       /* The thumb is as tall as the track and has a transparent border, so the
-         white circle sits inside the bar with a small gap at both ends. */
+         white circle sits inside the bar with a small gap at both ends.
+         WebKit and Firefox selectors must stay in separate rules: a browser
+         drops the whole rule if it doesn't recognise one selector in the list. */
       input[type="range"]::-webkit-slider-runnable-track {
         height: 36px;
         border-radius: 999px;
         background: var(--track);
       }
-
       input[type="range"]::-moz-range-track {
         height: 36px;
         border-radius: 999px;
         background: var(--track);
       }
-
       input[type="range"]::-webkit-slider-thumb {
         -webkit-appearance: none;
         box-sizing: border-box;
@@ -543,7 +536,6 @@
         border: 5px solid transparent;
         filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45));
       }
-
       input[type="range"]::-moz-range-thumb {
         box-sizing: border-box;
         width: 36px;
@@ -589,12 +581,10 @@
         margin-top: 18px;
         flex: 1;
         min-height: 0;
-        overflow-y: auto;
         display: grid;
         gap: 18px 14px;
         align-content: safe center;
         grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
-        scrollbar-width: thin;
       }
       .chip-grid.one-player {
         grid-template-columns: minmax(0, 300px);
@@ -610,6 +600,10 @@
         border-radius: 18px;
         overflow: hidden;
         box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+      }
+      .one-player .chip,
+      .two-players .chip {
+        height: 170px;
       }
       .chip-half {
         flex: 1;
@@ -630,11 +624,6 @@
         letter-spacing: -0.5px;
         font-variant-numeric: tabular-nums;
       }
-      .chip-grid.one-player .chip,
-      .chip-grid.two-players .chip {
-        height: 170px;
-      }
-
       .chip-caption {
         margin-top: 8px;
         font-size: 15px;
@@ -670,7 +659,6 @@
         gap: 12px;
         margin-top: 20px;
       }
-
       .winner-card {
         padding: 36px 24px;
         background: var(--ink);
@@ -694,7 +682,8 @@
         letter-spacing: -3px;
         line-height: 1.05;
       }
-      .winner-name .player-tag {
+      .winner-name .player-tag,
+      .winner-score span {
         color: #9aa1ac;
       }
       .winner-score {
@@ -703,9 +692,6 @@
         font-weight: 600;
         letter-spacing: -1px;
         font-variant-numeric: tabular-nums;
-      }
-      .winner-score span {
-        color: #9aa1ac;
       }
 
       @keyframes rise {
@@ -807,6 +793,13 @@
         const STARTING_GUESS = { h: 200, s: 70, l: 50 };
         const FALLBACK_TARGET = { h: 0, s: 0, l: 10 }; // used if the server sends no target
         const NAME_STORAGE_KEY = "color:name";
+        const MAX_TOASTS = 3;
+        const TOAST_MS = 2600;
+        const SLIDERS = [
+          ["h", "Hue", 359],
+          ["s", "Saturation", 100],
+          ["l", "Lightness", 100],
+        ];
 
         // Server close-reasons -> friendly messages.
         const CLOSE_REASON_MESSAGES = {
@@ -819,7 +812,7 @@
         const cardElement = document.getElementById("card");
         const scoreboardElement = document.getElementById("scoreboard");
         const toastStackElement = document.getElementById("toasts");
-        const inCard = (selector) => cardElement.querySelector(selector);
+        const $ = (selector) => cardElement.querySelector(selector);
 
         /* ════════════════════════════════════════════════════════════
          * 2. STATE
@@ -858,24 +851,26 @@
          * 3. HELPERS
          * ════════════════════════════════════════════════════════════ */
 
-        const escapeHtml = (text) =>
-          String(text).replace(
-            /[&<>"']/g,
-            (char) =>
-              ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char],
-          );
+        const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+        const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (char) => ESCAPES[char]);
 
-        const isNumber = (value) => typeof value === "number" && Number.isFinite(value);
         const formatScore = (score) => Number(score).toFixed(2);
         const isHost = () => state.myName !== "" && state.myName === state.hostName;
         const msUntilPhaseEnds = () => Math.max(0, state.phaseEndsAt - Date.now());
         const secondsUntilPhaseEnds = () => Math.max(1, Math.ceil(msUntilPhaseEnds() / 1000));
+        const roomFromUrl = () =>
+          (new URLSearchParams(location.search).get("room") || "").toUpperCase();
+
+        const errorMessage = (error) =>
+          error instanceof TypeError
+            ? "Can't reach the server. Check that it's running."
+            : error.message || "Something went wrong.";
 
         // Server sends { h, s, l } or null (a player who didn't guess).
         function parseColor(raw) {
-          if (!raw || typeof raw !== "object") return null;
-          const { h, s, l } = raw;
-          return isNumber(h) && isNumber(s) && isNumber(l) ? { h, s, l } : null;
+          return raw && [raw.h, raw.s, raw.l].every(Number.isFinite)
+            ? { h: raw.h, s: raw.s, l: raw.l }
+            : null;
         }
 
         const toCss = (color) => `hsl(${color.h} ${color.s}% ${color.l}%)`;
@@ -916,12 +911,6 @@
           }
         }
 
-        const roomFromUrl = () =>
-          (new URLSearchParams(location.search).get("room") || "").toUpperCase();
-
-        const MAX_TOASTS = 3;
-        const TOAST_MS = 2600;
-
         function showToast(message) {
           while (toastStackElement.children.length >= MAX_TOASTS) {
             toastStackElement.firstElementChild.remove();
@@ -938,9 +927,20 @@
         }
 
         function sendMessage(type, payload) {
-          if (state.socket && state.socket.readyState === WebSocket.OPEN) {
+          if (state.socket?.readyState === WebSocket.OPEN) {
             state.socket.send(JSON.stringify({ type, payload }));
           }
+        }
+
+        function setBusy(button, label) {
+          button.disabled = true;
+          button.setAttribute("aria-busy", "true");
+          button.textContent = label;
+        }
+        function clearBusy(button, label) {
+          button.disabled = false;
+          button.removeAttribute("aria-busy");
+          button.textContent = label;
         }
 
         /* ════════════════════════════════════════════════════════════
@@ -948,7 +948,7 @@
          * ════════════════════════════════════════════════════════════ */
 
         // One shared ticker for countdown numbers (they change once a second).
-        setInterval(() => state.onTick && state.onTick(), 200);
+        setInterval(() => state.onTick?.(), 200);
 
         function clearViewTimers() {
           state.onTick = null;
@@ -987,6 +987,9 @@
 
         const youTag = (name) =>
           name === state.myName ? '<span class="player-tag">you</span>' : "";
+
+        const waitingForHost = (action) =>
+          `<p class="waiting-text muted">Waiting for <span class="host-name">${escapeHtml(state.hostName)}</span> to ${action}</p>`;
 
         // Side panel: player list in the lobby, scores during the game.
         function renderScoreboard() {
@@ -1030,15 +1033,14 @@
         }
 
         // A paint chip: target colour on the left half, guess on the right.
-        function paintChip(target, guess, scoreLabel, animationDelay = 0) {
-          const targetStyle = target ? toCss(target) : "#ccc";
+        function paintChip(target, guess, scoreLabel, delay = 0) {
           const guessHalf = guess
-            ? `<div class="chip-half" style="background:${toCss(guess)};--delay:${animationDelay}s">
+            ? `<div class="chip-half" style="background:${toCss(guess)};--delay:${delay}s">
                  <span class="chip-score" style="color:${readableInkOn(guess)}">${scoreLabel}</span>
                </div>`
             : `<div class="chip-half missed" title="No guess"></div>`;
           return `<div class="chip">
-            <div class="chip-half" style="background:${targetStyle};--delay:${animationDelay}s"></div>
+            <div class="chip-half" style="background:${target ? toCss(target) : "#ccc"};--delay:${delay}s"></div>
             ${guessHalf}
           </div>`;
         }
@@ -1242,24 +1244,21 @@
           // the close event below means the leave is done. A plain close frame
           // isn't enough: the library replies to it before the leave is run.
           if (socket.readyState === WebSocket.OPEN) {
-            try {
-              socket.send(JSON.stringify({ type: "leave" }));
-            } catch {}
+            socket.send(JSON.stringify({ type: "leave" }));
           }
 
           if (socket.readyState !== WebSocket.CLOSED) {
             state.closing = new Promise((resolve) => {
-              let settled = false;
-              let timer = 0;
-              const finish = () => {
-                if (settled) return;
-                settled = true;
-                clearTimeout(timer);
-                resolve();
-              };
               // Fall back after a moment in case the close never completes.
-              timer = setTimeout(finish, 1500);
-              socket.addEventListener("close", finish, { once: true });
+              const timer = setTimeout(resolve, 1500);
+              socket.addEventListener(
+                "close",
+                () => {
+                  clearTimeout(timer);
+                  resolve();
+                },
+                { once: true },
+              );
             });
           }
           socket.close();
@@ -1281,9 +1280,7 @@
           if (!room) {
             if (state.socket) closeSession();
             renderHome();
-            return;
-          }
-          if (!state.socket || room !== state.roomId) {
+          } else if (!state.socket || room !== state.roomId) {
             if (state.socket) closeSession();
             renderEntry("join");
           }
@@ -1292,6 +1289,7 @@
         /* ════════════════════════════════════════════════════════════
          * 6. VIEWS  (one function per screen)
          * ════════════════════════════════════════════════════════════ */
+
         /* ── Home ── */
         function renderHome() {
           mountView(`
@@ -1309,34 +1307,27 @@
       </p>
     `);
 
-          const randomButton = inCard("#join-random");
+          const randomButton = $("#join-random");
           const randomLabel = randomButton.textContent;
 
           // Find an open lobby first, then show the join form with its code
           // filled in so the player can see where they're going.
           randomButton.onclick = async () => {
-            randomButton.disabled = true;
-            randomButton.setAttribute("aria-busy", "true");
-            randomButton.textContent = "Finding a room…";
+            setBusy(randomButton, "Finding a room…");
             try {
-              const roomId = await requestRandomRoom();
-              renderEntry("join", roomId, true);
+              renderEntry("join", await requestRandomRoom(), true);
             } catch (error) {
-              randomButton.disabled = false;
-              randomButton.removeAttribute("aria-busy");
-              randomButton.textContent = randomLabel;
+              clearBusy(randomButton, randomLabel);
               showToast(
                 error.code === "no_rooms"
                   ? "No open rooms right now — create one instead."
-                  : error instanceof TypeError
-                    ? "Can't reach the server. Check that it's running."
-                    : error.message || "Something went wrong.",
+                  : errorMessage(error),
               );
             }
           };
 
-          inCard("#join-room").onclick = () => renderEntry("join");
-          inCard("#create-room").onclick = () => renderEntry("create");
+          $("#join-room").onclick = () => renderEntry("join");
+          $("#create-room").onclick = () => renderEntry("create");
         }
 
         /* ── Name (+ room code when joining by code) ── */
@@ -1367,44 +1358,33 @@
       </form>
     `);
 
-          const nameInput = inCard("#name");
+          const nameInput = $("#name");
+          const codeInput = $("#code"); // null when creating
+          const submitButton = $("#submit");
+          const showError = (text) => ($("#error").textContent = text);
           nameInput.value = loadSavedName();
 
           // A shared link looks like /?room=ABCDE; a random join passes the
           // room it found. Either way, prefill the code.
-          let prefilledCode = "";
-          if (isJoining) {
-            prefilledCode = (presetCode || roomFromUrl()).slice(0, 5).toUpperCase();
-            inCard("#code").value = prefilledCode;
-          }
-          (prefilledCode && nameInput.value ? inCard("#submit") : nameInput).focus();
-
-          const showError = (text) => (inCard("#error").textContent = text);
-          const submitButton = inCard("#submit");
-          const resetSubmit = () => {
-            submitButton.disabled = false;
-            submitButton.removeAttribute("aria-busy");
-            submitButton.textContent = submitLabel;
-          };
+          const prefilledCode = isJoining
+            ? (presetCode || roomFromUrl()).slice(0, 5).toUpperCase()
+            : "";
+          if (codeInput) codeInput.value = prefilledCode;
+          (prefilledCode && nameInput.value ? submitButton : nameInput).focus();
 
           // A random room can fill up or start while the player edits their
           // name. If they kept our suggested code, quietly try another room.
           const randomCode = isRandom ? presetCode.slice(0, 5).toUpperCase() : "";
+          const RETRYABLE = ["room full", "game already started", "room_closed", "join_failed"];
 
           async function connectForJoin(name, roomId) {
-            let retries = 0;
-            while (true) {
+            for (let retries = 0; ; retries++) {
               try {
-                await connect(name, roomId);
-                return;
+                return await connect(name, roomId);
               } catch (error) {
                 const keptSuggestedCode =
-                  randomCode && inCard("#code").value.trim().toUpperCase() === roomId;
-                const retryable =
-                  !error.code ||
-                  ["room full", "game already started", "room_closed", "join_failed"].includes(
-                    error.code,
-                  );
+                  randomCode && codeInput.value.trim().toUpperCase() === roomId;
+                const retryable = !error.code || RETRYABLE.includes(error.code);
                 if (
                   !keptSuggestedCode ||
                   !retryable ||
@@ -1413,21 +1393,20 @@
                 )
                   throw error;
 
-                retries++;
                 submitButton.textContent = "Finding another room…";
                 roomId = await requestRandomRoom();
-                inCard("#code").value = roomId;
+                codeInput.value = roomId;
                 showToast(`That room was unavailable — trying ${roomId}.`);
                 submitButton.textContent = "Joining…";
               }
             }
           }
 
-          inCard("#entry-form").onsubmit = async (event) => {
+          $("#entry-form").onsubmit = async (event) => {
             event.preventDefault();
             showError("");
             const name = nameInput.value.trim().replace(/\s+/g, " ").toLowerCase();
-            let roomId = isJoining ? inCard("#code").value.trim().toUpperCase() : "";
+            let roomId = isJoining ? codeInput.value.trim().toUpperCase() : "";
             if (!name) return showError("Enter a name to play.");
             if ([...name].length > MAX_NAME_LEN)
               return showError(`Names can be at most ${MAX_NAME_LEN} characters.`);
@@ -1435,9 +1414,7 @@
               return showError("Names can't contain control or invisible characters.");
             if (isJoining && !roomId) return showError("Enter the room code to join.");
 
-            submitButton.disabled = true;
-            submitButton.setAttribute("aria-busy", "true");
-            submitButton.textContent = isJoining ? "Joining…" : "Creating…";
+            setBusy(submitButton, isJoining ? "Joining…" : "Creating…");
             try {
               saveName(name);
               if (!isJoining) {
@@ -1451,15 +1428,11 @@
               }
               await connectForJoin(name, roomId); // success -> room_state -> lobby
             } catch (error) {
-              showError(
-                error instanceof TypeError
-                  ? "Can't reach the server. Check that it's running."
-                  : error.message || "Something went wrong.",
-              );
-              resetSubmit();
+              showError(errorMessage(error));
+              clearBusy(submitButton, submitLabel);
             }
           };
-          inCard("#back").onclick = renderHome;
+          $("#back").onclick = renderHome;
         }
 
         /* ── Disconnected ── */
@@ -1472,7 +1445,7 @@
       </div>
       <div class="button-row"><button class="button" id="restart" type="button">Back to start</button></div>
     `);
-          inCard("#restart").onclick = leaveRoom;
+          $("#restart").onclick = leaveRoom;
         }
 
         /* ── Lobby ── */
@@ -1494,20 +1467,16 @@
           ${host ? '<button class="step-button" id="fewer" type="button" aria-label="Fewer rounds">−</button>' : ""}
           <div class="rounds-count" id="rounds-count"></div>
           ${host ? '<button class="step-button" id="more" type="button" aria-label="More rounds">+</button>' : ""}
-          <span class="muted" style="font-weight:600">rounds</span>
+          <span class="muted">rounds</span>
         </div>
-        ${
-          host
-            ? '<button class="button" id="start" type="button">Start game</button>'
-            : `<p class="waiting-text muted">Waiting for <span style="color:var(--ink)">${escapeHtml(state.hostName)}</span> to start</p>`
-        }
+        ${host ? '<button class="button" id="start" type="button">Start game</button>' : waitingForHost("start")}
       </footer>
     `);
 
           renderRoundsStepper();
-          inCard("#leave").onclick = leaveRoom;
+          $("#leave").onclick = leaveRoom;
 
-          inCard("#copy-link").onclick = async (event) => {
+          $("#copy-link").onclick = async (event) => {
             const button = event.currentTarget;
             const link = `${location.origin}/?room=${state.roomId}`;
             try {
@@ -1521,23 +1490,23 @@
 
           if (host) {
             // The +/- buttons are disabled at the limits (see renderRoundsStepper).
-            inCard("#fewer").onclick = () =>
+            $("#fewer").onclick = () =>
               sendMessage("rounds_changed", { totalRounds: state.totalRounds - 1 });
-            inCard("#more").onclick = () =>
+            $("#more").onclick = () =>
               sendMessage("rounds_changed", { totalRounds: state.totalRounds + 1 });
-            inCard("#start").onclick = () => {
-              inCard("#start").disabled = true;
+            $("#start").onclick = () => {
+              $("#start").disabled = true;
               sendMessage("start");
             };
           }
         }
 
         function renderRoundsStepper() {
-          const count = inCard("#rounds-count");
+          const count = $("#rounds-count");
           if (!count) return;
           count.textContent = state.totalRounds;
-          if (inCard("#fewer")) inCard("#fewer").disabled = state.totalRounds <= MIN_ROUNDS;
-          if (inCard("#more")) inCard("#more").disabled = state.totalRounds >= MAX_ROUNDS;
+          if ($("#fewer")) $("#fewer").disabled = state.totalRounds <= MIN_ROUNDS;
+          if ($("#more")) $("#more").disabled = state.totalRounds >= MAX_ROUNDS;
         }
 
         /* ── Countdown (3, 2, 1) ── */
@@ -1548,7 +1517,7 @@
         <div class="countdown-number" id="countdown">3</div>
       </div>
     `);
-          state.onTick = () => (inCard("#countdown").textContent = secondsUntilPhaseEnds());
+          state.onTick = () => ($("#countdown").textContent = secondsUntilPhaseEnds());
         }
 
         /* ── Memorize: the whole card becomes the target colour ── */
@@ -1563,18 +1532,16 @@
     `,
             { background: toCss(target), ink: readableInkOn(target) },
           );
-          state.onTick = () => (inCard("#seconds").textContent = secondsUntilPhaseEnds());
+          state.onTick = () => ($("#seconds").textContent = secondsUntilPhaseEnds());
         }
 
         /* ── Guess: three sliders; the card shows your current guess ── */
-        function sliderRow(id, label, max) {
-          return `
+        const sliderRow = ([id, label, max]) => `
       <label class="slider-row">
         <span>${label}</span>
         <input type="range" id="${id}" min="0" max="${max}" step="1" value="0" />
         <output id="${id}-value" for="${id}"></output>
       </label>`;
-        }
 
         function renderGuess() {
           state.guess = { ...STARTING_GUESS };
@@ -1587,9 +1554,7 @@
         <div class="hud-seconds" id="seconds">20</div>
       </div>
       <section class="controls">
-        ${sliderRow("h", "Hue", 359)}
-        ${sliderRow("s", "Saturation", 100)}
-        ${sliderRow("l", "Lightness", 100)}
+        ${SLIDERS.map(sliderRow).join("")}
         <div class="controls-footer">
           <p class="muted" id="lock-status"></p>
           <button class="button" id="lock" type="button">Lock in</button>
@@ -1599,8 +1564,8 @@
             { className: "compact", background: toCss(state.guess) },
           );
 
-          for (const channel of ["h", "s", "l"]) {
-            const slider = inCard("#" + channel);
+          for (const [channel] of SLIDERS) {
+            const slider = $("#" + channel);
             slider.value = state.guess[channel];
             slider.oninput = () => {
               if (state.hasLockedGuess) return;
@@ -1608,21 +1573,18 @@
               paintGuess();
             };
           }
-          inCard("#lock").onclick = () => lockInGuess(false);
+          $("#lock").onclick = () => lockInGuess(false);
 
           paintGuess();
           renderLockStatus();
 
           // Whatever is on screen when time runs out gets submitted automatically.
           // The on-screen clock counts down to that same moment.
-          const submitInMs = Math.max(0, msUntilPhaseEnds() - SUBMIT_LEAD_MS);
+          const msUntilSubmit = () => Math.max(0, msUntilPhaseEnds() - SUBMIT_LEAD_MS);
           if (state.phaseEndsAt)
-            state.viewTimeouts.push(setTimeout(() => lockInGuess(true), submitInMs));
+            state.viewTimeouts.push(setTimeout(() => lockInGuess(true), msUntilSubmit()));
           state.onTick = () =>
-            (inCard("#seconds").textContent = Math.max(
-              1,
-              Math.ceil(Math.max(0, msUntilPhaseEnds() - SUBMIT_LEAD_MS) / 1000),
-            ));
+            ($("#seconds").textContent = Math.max(1, Math.ceil(msUntilSubmit() / 1000)));
         }
 
         // Repaint the card background, slider tracks and numbers for the current guess.
@@ -1634,27 +1596,28 @@
           const hueStops = [0, 60, 120, 180, 240, 300, 359]
             .map((hue) => `hsl(${hue} ${s}% ${l}%)`)
             .join(",");
-          inCard("#h").style.setProperty("--track", `linear-gradient(to right, ${hueStops})`);
-          inCard("#s").style.setProperty(
-            "--track",
-            `linear-gradient(to right, hsl(${h} 0% ${l}%), hsl(${h} 100% ${l}%))`,
-          );
-          inCard("#l").style.setProperty(
-            "--track",
-            `linear-gradient(to right, hsl(${h} ${s}% 0%), hsl(${h} ${s}% 50%), hsl(${h} ${s}% 100%))`,
-          );
-          inCard("#h-value").textContent = h;
-          inCard("#s-value").textContent = s;
-          inCard("#l-value").textContent = l;
+          const tracks = {
+            h: hueStops,
+            s: `hsl(${h} 0% ${l}%), hsl(${h} 100% ${l}%)`,
+            l: `hsl(${h} ${s}% 0%), hsl(${h} ${s}% 50%), hsl(${h} ${s}% 100%)`,
+          };
+          for (const [channel] of SLIDERS) {
+            $("#" + channel).style.setProperty(
+              "--track",
+              `linear-gradient(to right, ${tracks[channel]})`,
+            );
+            $(`#${channel}-value`).textContent = state.guess[channel];
+          }
         }
 
         function renderLockStatus() {
-          const status = inCard("#lock-status");
+          const status = $("#lock-status");
           if (!status) return;
           const lockedCount = Math.min(state.lockedInNames.size, state.playerNames.length);
+          const progress = `${lockedCount} of ${state.playerNames.length}`;
           status.textContent = state.hasLockedGuess
-            ? `Locked in. ${lockedCount} of ${state.playerNames.length} ready`
-            : `${lockedCount} of ${state.playerNames.length} locked in`;
+            ? `Locked in. ${progress} ready`
+            : `${progress} locked in`;
         }
 
         function lockInGuess(wasAutomatic) {
@@ -1662,8 +1625,8 @@
           state.hasLockedGuess = true;
           sendMessage("guess_submitted", { ...state.guess });
 
-          for (const channel of ["h", "s", "l"]) inCard("#" + channel).disabled = true;
-          const button = inCard("#lock");
+          for (const [channel] of SLIDERS) $("#" + channel).disabled = true;
+          const button = $("#lock");
           button.disabled = true;
           button.textContent = wasAutomatic ? "Time's up" : "Locked in";
           renderLockStatus();
@@ -1672,10 +1635,9 @@
         /* ── Reveal: one chip per player (target left, guess right) ── */
         function renderReveal() {
           const { target, entries } = state.roundResult;
-          const playerCount = entries.length;
           const isLastRound = state.currentRound >= state.totalRounds;
           const gridClass =
-            playerCount === 1 ? "one-player" : playerCount === 2 ? "two-players" : "";
+            entries.length === 1 ? "one-player" : entries.length === 2 ? "two-players" : "";
 
           const figures = entries
             .map((entry, index) => {
@@ -1698,17 +1660,17 @@
         <p class="muted">${isLastRound ? "Final results in " : "Next round in "}<span id="seconds">5</span></p>
       </footer>
     `);
-          state.onTick = () => (inCard("#seconds").textContent = secondsUntilPhaseEnds());
+          state.onTick = () => ($("#seconds").textContent = secondsUntilPhaseEnds());
         }
 
         /* ── Finished: winner(s) + play again (full scores are in the leaderboard) ── */
         function renderFinished() {
           const standings = currentStandings(); // highest first
           const topScore = standings.length ? standings[0].totalScore : 0;
-          const winners = standings.filter((row) => row.totalScore === topScore);
           const maxScore = state.totalRounds * 10;
 
-          const champions = winners
+          const champions = standings
+            .filter((row) => row.totalScore === topScore)
             .map(
               (row) => `
           <article class="winner-card">
@@ -1725,18 +1687,14 @@
       </header>
       <div class="scroll-area finished">${champions}</div>
       <footer class="card-footer">
-        ${
-          isHost()
-            ? '<button class="button" id="replay" type="button">Play again</button>'
-            : `<p class="waiting-text muted">Waiting for <span style="color:var(--ink)">${escapeHtml(state.hostName)}</span> to play again</p>`
-        }
+        ${isHost() ? '<button class="button" id="replay" type="button">Play again</button>' : waitingForHost("play again")}
       </footer>
     `);
 
-          inCard("#leave").onclick = leaveRoom;
-          if (inCard("#replay")) {
-            inCard("#replay").onclick = () => {
-              inCard("#replay").disabled = true;
+          $("#leave").onclick = leaveRoom;
+          if ($("#replay")) {
+            $("#replay").onclick = () => {
+              $("#replay").disabled = true;
               sendMessage("replay");
             };
           }
