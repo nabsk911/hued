@@ -155,9 +155,12 @@
         color: var(--muted);
         font-weight: 600;
         cursor: pointer;
+        text-decoration: underline;
+        text-underline-offset: 3px;
       }
       .link-button:hover {
         color: var(--ink);
+        text-decoration-thickness: 2px;
       }
 
       .button {
@@ -220,6 +223,13 @@
         line-height: 1.4;
         color: var(--muted);
       }
+      .home-alt {
+        margin-top: 14px;
+        text-align: center;
+      }
+      .home-alt .link-button {
+        font-size: 15px;
+      }
       .intro p + p {
         margin-top: 14px;
       }
@@ -267,6 +277,19 @@
         color: var(--danger);
         font-size: 15px;
         font-weight: 600;
+      }
+      .create-instead {
+        align-self: flex-start;
+        margin-top: -14px;
+        padding: 0;
+        font-size: 15px;
+        color: var(--muted);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .create-instead:hover {
+        color: var(--ink);
+        text-decoration-thickness: 2px;
       }
 
       /* ───────── Lobby ───────── */
@@ -1211,17 +1234,23 @@
         <p>We flash a color, you rebuild it from memory. Play with friends and see whose eyes are sharpest.</p>
       </section>
       <section class="button-row">
-        <button class="button ghost" id="join-room" type="button">Join a room</button>
-        <button class="button" id="create-room" type="button">Create a room</button>
+        <button class="button" id="join-random" type="button">Join random room</button>
+        <button class="button ghost" id="create-room" type="button">Create a room</button>
       </section>
+      <p class="home-alt">
+        <button class="link-button" id="join-room" type="button">Have a code? Join a room</button>
+      </p>
     `);
+          inCard("#join-random").onclick = () => renderEntry("random");
           inCard("#join-room").onclick = () => renderEntry("join");
           inCard("#create-room").onclick = () => renderEntry("create");
         }
 
-        /* ── Name (+ room code when joining) ── */
+        /* ── Name (+ room code when joining by code) ── */
         function renderEntry(mode = "join") {
           const isJoining = mode === "join";
+          const isRandom = mode === "random";
+          const submitLabel = isJoining ? "Join room" : isRandom ? "Find a room" : "Create room";
           mountView(`
       <header class="topbar">
         <button class="link-button" id="back" type="button">Back</button>
@@ -1240,8 +1269,13 @@
             : ""
         }
         <p class="error-text" id="error" role="alert"></p>
+        ${
+          isRandom
+            ? `<button class="link-button create-instead" id="create-instead" type="button" hidden>Create a room instead</button>`
+            : ""
+        }
         <div class="button-row">
-          <button class="button" id="submit" type="submit">${isJoining ? "Join room" : "Create room"}</button>
+          <button class="button" id="submit" type="submit">${submitLabel}</button>
         </div>
       </form>
     `);
@@ -1262,6 +1296,7 @@
           inCard("#entry-form").onsubmit = async (event) => {
             event.preventDefault();
             showError("");
+            if (inCard("#create-instead")) inCard("#create-instead").hidden = true;
             const name = nameInput.value.trim().replace(/\s+/g, " ").toLowerCase();
             let roomId = isJoining ? inCard("#code").value.trim().toUpperCase() : "";
             if (!name) return showError("Enter a name to play.");
@@ -1274,7 +1309,16 @@
             inCard("#submit").disabled = true;
             try {
               saveName(name);
-              if (!isJoining) {
+              if (isRandom) {
+                const response = await fetch("/room/random", { method: "POST" });
+                if (response.status === 404) {
+                  const noRooms = new Error("No open rooms right now.");
+                  noRooms.code = "no_rooms";
+                  throw noRooms;
+                }
+                if (!response.ok) throw new Error("Couldn't find a room. Try again.");
+                roomId = (await response.json()).id;
+              } else if (!isJoining) {
                 const response = await fetch("/room", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
@@ -1285,14 +1329,21 @@
               }
               await connect(name, roomId); // success -> server sends room_state -> lobby
             } catch (error) {
-              showError(
-                error instanceof TypeError
-                  ? "Can't reach the server. Check that it's running."
-                  : error.message || "Something went wrong.",
-              );
+              if (error.code === "no_rooms") {
+                showError("No open rooms right now.");
+                inCard("#create-instead").hidden = false;
+              } else {
+                showError(
+                  error instanceof TypeError
+                    ? "Can't reach the server. Check that it's running."
+                    : error.message || "Something went wrong.",
+                );
+              }
               inCard("#submit").disabled = false;
             }
           };
+          if (inCard("#create-instead"))
+            inCard("#create-instead").onclick = () => renderEntry("create");
           inCard("#back").onclick = renderHome;
         }
 

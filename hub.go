@@ -69,6 +69,22 @@ func (h *hub) getRoom(id string) (*room, bool) {
 	return rm, ok
 }
 
+func (h *hub) randomOpenRoom() (*room, bool) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+
+	open := make([]*room, 0, len(h.rooms))
+	for _, rm := range h.rooms {
+		if rm.joinable.Load() {
+			open = append(open, rm)
+		}
+	}
+	if len(open) == 0 {
+		return nil, false
+	}
+	return open[rand.IntN(len(open))], true
+}
+
 func (h *hub) shutdown(ctx context.Context) {
 	h.mu.RLock()
 	rooms := make([]*room, 0, len(h.rooms))

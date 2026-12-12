@@ -4,6 +4,7 @@ import (
 	"errors"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -66,6 +67,8 @@ type room struct {
 	done     chan struct{}
 	quit     chan struct{}
 	quitOnce sync.Once
+
+	joinable atomic.Bool
 }
 
 var roomIdleTimeout = time.Minute
@@ -118,6 +121,7 @@ func (r *room) closeConns() {
 }
 
 func (r *room) run() {
+	defer r.joinable.Store(false)
 	defer r.stopTimer()
 	defer r.stopIdle()
 
@@ -178,6 +182,7 @@ func (r *room) handleJoin(req joinReq) {
 		r.stopIdle()
 	}
 	r.players[player.username] = player
+	r.refreshJoinable()
 	req.result <- nil
 
 	r.sendTo(player, encode("room_state", r.snapshot(player)))
@@ -193,6 +198,7 @@ func (r *room) handleLeave(player *player) bool {
 	}
 
 	delete(r.players, player.username)
+	r.refreshJoinable()
 	close(player.send)
 
 	if len(r.players) == 0 {
@@ -275,6 +281,7 @@ func (r *room) stopTimer() {
 func (r *room) enterPhase(phase phase, duration time.Duration, extra func(*phaseMsg)) {
 	r.stopTimer()
 	r.phase = phase
+	r.refreshJoinable()
 	msg := phaseMsg{Phase: phase, Round: r.currentRound, TotalRounds: r.totalRounds}
 	if duration > 0 {
 		r.phaseDeadline = time.Now().Add(duration)
@@ -354,6 +361,10 @@ func (r *room) finishGame() {
 }
 
 // --------------- Helpers ------------ //
+func (r *room) refreshJoinable() {
+	r.joinable.Store(r.phase == phaseLobby && len(r.players) > 0 && len(r.players) < maxPlayers)
+}
+
 func (r *room) allSubmitted() bool {
 	if len(r.players) == 0 {
 		return false

@@ -68,6 +68,7 @@ func (h *hub) setupRoutes() *http.ServeMux {
 	})
 
 	mux.HandleFunc("POST /room", h.handleCreateRoom)
+	mux.HandleFunc("POST /room/random", h.handleRandomRoom)
 	mux.HandleFunc("GET /ws", h.handleWS)
 
 	return mux
@@ -94,6 +95,15 @@ func (h *hub) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"id": room.id})
+}
+
+func (h *hub) handleRandomRoom(w http.ResponseWriter, r *http.Request) {
+	room, ok := h.randomOpenRoom()
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]string{"message": "no open rooms"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"id": room.id})
 }
 
 func (h *hub) handleWS(w http.ResponseWriter, r *http.Request) {
